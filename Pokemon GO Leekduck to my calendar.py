@@ -27,23 +27,29 @@ except:
 import time
 import datetime
 import re
+from datetime import timedelta
+import pytz
 
 os.chdir('/Users\jacob\OneDrive\Documents\Python')
 
+invitees = {"email": "Chelsea.markarian@gmail.com"}
 print('Starting...')
-dst_check = "2024-11-02T00:00:00.000"
-print(f'Our Daylight Savings Check is {dst_check}')
 
+def leekduck_web_pull():
+    url = 'https://leekduck.com/events/index/'
+    response = requests.get(url)
+    html = response.content
+    # ↑ html is the full code for the site 
 
-#    Web pull ↓
-url = 'https://leekduck.com/events/index/'
-response = requests.get(url)
-html = response.content
-# ↑ html is the full code for the site 
+    events = []
+    leek_pull = html.decode('utf-8')
+    event_full_details_array = re.findall('event-header-item-wrapper((.|\n)*?)<\/a', leek_pull)
+    return event_full_details_array
+event_full_details_array = leekduck_web_pull()
 
-events = []
-leek_pull = html.decode('utf-8')
-event_full_details_array = re.findall('event-header-item-wrapper((.|\n)*?)<\/a', leek_pull)
+def is_dst(dt,timeZone=pytz.timezone("US/Eastern")):
+    aware_dt = timeZone.localize(dt)
+    return aware_dt.dst() != datetime.timedelta(0,0)
 
 # If modifying these scopes, delete the file token.json.
 SCOPES = ['https://www.googleapis.com/auth/calendar']
@@ -107,12 +113,16 @@ def main():
                 event_start_time = start_times[0]+":00.000"        
                 end_times = re.findall('data-event-end-date="(\d{4}-\d{2}-\d{2}T\d\d:\d\d)', this_run[0])    
                 event_end_time = end_times[0]+":00.000"
-                print(f"{titles[0]}`n{event_start_time}`n{event_end_time}")
-                if event_start_time < dst_check:
+                print(f"{titles[0]}\n{event_start_time}\t{event_end_time}")
+                event_start_year, event_start_month,event_start_day = int(event_start_time[0:4]),int(event_start_time[5:7]),int(event_start_time[8:10])
+                event_end_year,event_end_month,event_end_day = int(event_end_time[0:4]),int(event_end_time[5:7]),int(event_end_time[8:10])
+                start_check = datetime.datetime(event_start_year,event_start_month,event_start_day)
+                end_check = datetime.datetime(event_end_year,event_end_month,event_end_day)
+                if is_dst(start_check):
                     start_time_zone = "GMT-04:00"
                 else:
                     start_time_zone = "GMT-05:00"
-                if event_end_time < dst_check:
+                if is_dst(end_check):
                     end_time_zone = "GMT-04:00"
                 else:
                     end_time_zone = "GMT-05:00"
@@ -135,7 +145,7 @@ def main():
                                 "timeZone": end_time_zone
                             },
                             "attendees": [
-                                {"email": "Chelsea.markarian@gmail.com"}
+                                invitees
                             ]
                         }
                         event = service.events().insert(calendarId="primary", body=event).execute()
@@ -150,8 +160,7 @@ def main():
 
 if __name__ == '__main__':
     main()
-
+file =open('scrap.txt', 'w')
+file.write(str(event_full_details_array))
 now = datetime.datetime.now()
-
-    
 print(f'Done at {now.strftime("%Y-%m-%d %H:%M:%S")}.') 
