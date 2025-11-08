@@ -49,7 +49,16 @@ event_full_details_array = leekduck_web_pull()
 
 def is_dst(dt,timeZone=pytz.timezone("US/Eastern")):
     aware_dt = timeZone.localize(dt)
+    
     return aware_dt.dst() != datetime.timedelta(0,0)
+
+def pull_time_value(time_input):
+    time_values = re.findall("^(\d{4}).(\d{2}).(\d{2})",time_input)
+    year = time_values[0][0]
+    month = time_values[0][1]
+    day = time_values[0][2]
+    time_value_output = datetime.datetime(int(year),int(month),int(day))
+    return time_value_output
 
 # If modifying these scopes, delete the file token.json.
 SCOPES = ['https://www.googleapis.com/auth/calendar']
@@ -114,10 +123,8 @@ def main():
                 end_times = re.findall('data-event-end-date="(\d{4}-\d{2}-\d{2}T\d\d:\d\d)', this_run[0])    
                 event_end_time = end_times[0]+":00.000"
                 print(f"{titles[0]}\n{event_start_time}\t{event_end_time}")
-                event_start_year, event_start_month,event_start_day = int(event_start_time[0:4]),int(event_start_time[5:7]),int(event_start_time[8:10])
-                event_end_year,event_end_month,event_end_day = int(event_end_time[0:4]),int(event_end_time[5:7]),int(event_end_time[8:10])
-                start_check = datetime.datetime(event_start_year,event_start_month,event_start_day)
-                end_check = datetime.datetime(event_end_year,event_end_month,event_end_day)
+                start_check = pull_time_value(event_end_time)
+                end_check = pull_time_value(event_end_time)
                 if is_dst(start_check):
                     start_time_zone = "GMT-04:00"
                 else:
@@ -128,7 +135,7 @@ def main():
                     end_time_zone = "GMT-05:00"
                 try:
                     if titles[0] in list_of_calendar_entires:
-                        print('\nGotta catch \'em all\n')
+                        print(f'\nGotta catch \'em all\n{titles[0]} is already in the calendar.')
                     else:
                         print(f'Adding {titles[0]}')
                         event = {
